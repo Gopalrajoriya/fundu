@@ -2,7 +2,6 @@
 
 > **Sell Old Phone for Instant Cash · Buy Refurbished · Doorstep Repair**
 
-A complete, production-quality Flutter Android application cloning [thefundu.com](https://www.thefundu.com).
 
 ---
 
