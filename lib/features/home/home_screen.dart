@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:carousel_slider/carousel_slider.dart';
@@ -8,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated_widgets.dart';
 import '../../core/widgets/common.dart';
 import '../auth/auth_provider.dart';
+import '../buy/buy_screen.dart';
 import '../cart/cart_provider.dart';
 
 // ─── Providers ────────────────────────────────────────────────────────────────
@@ -499,7 +501,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           return FadeSlideIn(
             delay: Duration(milliseconds: 60 * e.key),
             child: GestureDetector(
-              onTap: () => context.go(a.route),
+              onTap: () {
+                // Buy Laptop → go to /buy on Laptops tab
+                if (a.route == '/buy-laptops') {
+                  ref.read(buyInitialTabProvider.notifier).state = 1;
+                  context.go('/buy');
+                } else {
+                  context.go(a.route);
+                }
+              },
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),

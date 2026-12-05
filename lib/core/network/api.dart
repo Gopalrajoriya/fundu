@@ -86,6 +86,16 @@ class API {
 
   Future<Response> authGet(String path) => _dio.get(path);
 
+  // Post to an absolute URL (used for OTP via website backend)
+  Future<Response> authPostToUrl(String url, Map<String, dynamic> data) {
+    final tempDio = Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
+      headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
+    ));
+    return tempDio.post(url, data: data);
+  }
+
   // ── Pincode check ─────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> pincodeCheck(String pin, String service) async {
     final res = await _dio.get('/pincodes/check', queryParameters: {

@@ -221,109 +221,120 @@ class ProductCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: FD.border),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Image — fixed ratio so text section gets remaining space
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: imageUrl != null
-                    ? FunduImage(url: imageUrl, fit: BoxFit.cover)
-                    : _NoImage(isLaptop: isLaptop),
+        // ClipRect prevents any child from painting outside card bounds
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Image — 55% of card height
+              Expanded(
+                flex: 55,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: imageUrl != null
+                      ? FunduImage(url: imageUrl, fit: BoxFit.cover)
+                      : _NoImage(isLaptop: isLaptop),
+                ),
               ),
-            ),
-            // Text section — Expanded so it fills remaining card height without overflow
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Condition badge
-                    if (condition.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: _conditionColor(condition).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          condition,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: _conditionColor(condition),
+              // Text section — 45% of card height, never overflows
+              Expanded(
+                flex: 45,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      // Condition badge
+                      if (condition.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _conditionColor(condition).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(4),
                           ),
-                        ),
-                      ),
-                    const SizedBox(height: 4),
-                    // Title — 3 lines max for long laptop names
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: FD.textPrimary,
-                      ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const Spacer(),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Flexible(
                           child: Text(
-                            K.inr(price),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: FD.primary,
+                            condition,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: _conditionColor(condition),
                             ),
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (discount > 0) ...[
-                          const SizedBox(width: 4),
-                          Text(
-                            K.inr(originalPrice),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: FD.textMuted,
-                              decoration: TextDecoration.lineThrough,
-                            ),
+                      if (condition.isNotEmpty) const SizedBox(height: 3),
+                      // Title — fills available space, ellipsis if too long
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: FD.textPrimary,
+                            height: 1.3,
                           ),
-                        ],
-                      ],
-                    ),
-                    if (discount > 0)
-                      Text(
-                        '$discount% off',
-                        style: const TextStyle(fontSize: 10, color: FD.success, fontWeight: FontWeight.w600),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    if (warranty > 0) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
+                      // Price row — always at bottom
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          const Icon(Icons.verified_user_outlined, size: 10, color: FD.success),
-                          const SizedBox(width: 3),
                           Flexible(
                             child: Text(
-                              '$warranty Mo. Warranty',
-                              style: const TextStyle(fontSize: 10, color: FD.textSecondary),
+                              K.inr(price),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: FD.primary,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (discount > 0) ...[
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                K.inr(originalPrice),
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  color: FD.textMuted,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
+                      if (discount > 0)
+                        Text(
+                          '$discount% off',
+                          style: const TextStyle(fontSize: 9, color: FD.success, fontWeight: FontWeight.w600),
+                        ),
+                      if (warranty > 0)
+                        Row(
+                          children: [
+                            const Icon(Icons.verified_user_outlined, size: 9, color: FD.success),
+                            const SizedBox(width: 2),
+                            Flexible(
+                              child: Text(
+                                '$warranty Mo. Warranty',
+                                style: const TextStyle(fontSize: 9, color: FD.textSecondary),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

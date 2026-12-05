@@ -94,7 +94,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
                 child: TabBarView(
                   controller: _tabCtrl,
                   children: [
-                    _OtpLoginForm(onSuccess: _onLoginSuccess),
+                    _OtpLoginForm(onSuccess: _onLoginSuccess, tabCtrl: _tabCtrl),
                     _EmailLoginForm(onSuccess: _onLoginSuccess),
                   ],
                 ),
@@ -124,7 +124,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with SingleTickerProv
 
 class _OtpLoginForm extends ConsumerStatefulWidget {
   final VoidCallback onSuccess;
-  const _OtpLoginForm({required this.onSuccess});
+  final TabController tabCtrl;
+  const _OtpLoginForm({required this.onSuccess, required this.tabCtrl});
 
   @override
   ConsumerState<_OtpLoginForm> createState() => _OtpLoginFormState();
@@ -153,25 +154,36 @@ class _OtpLoginFormState extends ConsumerState<_OtpLoginForm> {
     setState(() { _loading = true; _error = null; });
     final result = await ref.read(authProvider.notifier).sendOtp(phone);
 
-    setState(() {
-      _loading = false;
-      _otpSent = true; // Always show OTP box after attempt
-    });
-
-    if (!result.success) {
-      final serverMsg = result.serverMessage ?? '';
-      if (serverMsg.contains('could not send') || serverMsg.contains('try again')) {
-        // SMS provider down — OTP may still be generated on backend
-        setState(() => _error =
-            '⚠ SMS may be delayed. Enter OTP if received, or use Email login.');
-      } else if (serverMsg.contains('wait')) {
-        // Rate limit — OTP was already sent previously
-        setState(() => _error = 'OTP already sent. Check your SMS/WhatsApp.');
-      } else {
-        setState(() => _error = serverMsg.isNotEmpty ? serverMsg : null);
-      }
+    if (result.success) {
+      setState(() {
+        _loading = false;
+        _otpSent = true;
+        _error = null;
+      });
     } else {
-      setState(() => _error = null);
+      final msg = result.serverMessage ?? '';
+      // SMS provider down — switch to Email tab automatically
+      final smsDown = msg.toLowerCase().contains('could not send') ||
+          msg.toLowerCase().contains('try again in a few') ||
+          msg.toLowerCase().contains('too many requests');
+      if (smsDown) {
+        setState(() { _loading = false; _otpSent = false; });
+        // Auto-switch to Email tab with explanation
+        widget.tabCtrl.animateTo(1);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('SMS service temporarily unavailable. Please login with Email.'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 4),
+          ),
+        );
+      } else {
+        setState(() {
+          _loading = false;
+          _otpSent = false;
+          _error = msg.isNotEmpty ? msg : 'Could not send OTP. Please try Email login.';
+        });
+      }
     }
   }
 

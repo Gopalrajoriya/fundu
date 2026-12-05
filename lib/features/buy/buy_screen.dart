@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +10,10 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/brand_logo.dart';
 
 // ─── Providers ────────────────────────────────────────────────────────────────
+
+// Shared provider: 0 = Phones tab, 1 = Laptops tab
+// Home screen sets this before navigating to /buy
+final buyInitialTabProvider = StateProvider<int>((ref) => 0);
 
 final allProductsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   return API.instance.select(
@@ -50,7 +55,8 @@ final productFilterProvider = StateProvider<ProductFilter>((ref) => const Produc
 // ─── BuyScreen ────────────────────────────────────────────────────────────────
 
 class BuyScreen extends ConsumerStatefulWidget {
-  const BuyScreen({super.key});
+  final int initialTab; // 0 = Phones, 1 = Laptops
+  const BuyScreen({super.key, this.initialTab = 0});
 
   @override
   ConsumerState<BuyScreen> createState() => _BuyScreenState();
@@ -62,9 +68,8 @@ class _BuyScreenState extends ConsumerState<BuyScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 2, vsync: this);
+    _tabCtrl = TabController(length: 2, vsync: this, initialIndex: widget.initialTab);
   }
-
   @override
   void dispose() {
     _tabCtrl.dispose();
@@ -73,6 +78,17 @@ class _BuyScreenState extends ConsumerState<BuyScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
+    // Sync tab when provider changes (e.g. user taps Buy Laptop from home)
+    final requestedTab = ref.watch(buyInitialTabProvider);
+    if (_tabCtrl.index != requestedTab) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _tabCtrl.index != requestedTab) {
+          _tabCtrl.animateTo(requestedTab);
+          // Reset so next visit defaults to Phones
+          ref.read(buyInitialTabProvider.notifier).state = 0;
+        }
+      });
+    }
     return Scaffold(
       backgroundColor: FD.lightGrey,
       appBar: AppBar(

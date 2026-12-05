@@ -510,28 +510,64 @@ class _SellModelScreenState extends ConsumerState<SellModelScreen> {
           // config row for brand+model+storage, handling duplicates correctly.
           final basePrice = (_storageConfig?['base_price'] as num?)?.toInt() ?? 0;
 
-          // RAM adjustment (website's Re() function from the sell bundle):
-          //   ≤4 GB → -1000, 6 GB → 0, 8 GB → +1000, 12 GB → +2000,
-          //   16 GB → +2500, ≥24 GB → +3500
-          //   Budget brands (Tecno/Itel/Infinix/Lava): 40% of above.
-          //   Capped at ±14% when base_price < 20000.
+          // RAM adjustment — exact port of website's wp() / Rn() function
+          // (from index-BaYd5UvC.js: function wp(ram, ramOptions, brand))
+          // - Apple → always 0
+          // - Budget brands (Tecno/Techno/Itel/Infinix/Lava): step = 400, baseline = 4
+          // - Others: step = 1000, baseline = 6
+          // - If ramOptions list provided: sort ascending, index of selected RAM × step
+          //   (index 0 = cheapest → 0 adjustment)
+          // - Else if ram > baseline: max(step, round((ram-baseline)/2)*step)
+          // - Else if ram < baseline: -step
+          // Outer Rn(): cap at ±14% when base_price < 20000
           int ramAdjust = 0;
-          if (_ramOptions.isNotEmpty && _selectedRam != null && _selectedRam!.isNotEmpty) {
-            final isBudget = RegExp(r'tecno|itel|infinix|lava', caseSensitive: false)
+          if (_ramOptions.isNotEmpty && _selectedRam != null && _selectedRam!.isNotEmpty &&
+              !widget.brand.toLowerCase().contains('apple')) {
+            final isBudget = RegExp(r'tecno|techno|itel|infinix|lava', caseSensitive: false)
                 .hasMatch(widget.brand);
-            final factor = isBudget ? 0.4 : 1.0;
-            final ramGb = _ramGb(_selectedRam!);
-            if (ramGb <= 4) {
-              ramAdjust = (-1000 * factor).round();
-            } else if (ramGb == 8) {
-              ramAdjust = (1000 * factor).round();
-            } else if (ramGb == 12) {
-              ramAdjust = (2000 * factor).round();
-            } else if (ramGb == 16) {
-              ramAdjust = (2500 * factor).round();
-            } else if (ramGb >= 24) {
-              ramAdjust = (3500 * factor).round();
+            final step = isBudget ? 400 : 1000;
+            final defaultBaseline = isBudget ? 4 : 6;
+            final selectedGb = _ramGb(_selectedRam!);
+
+            // Sort available RAM options ascending
+            final sortedGbs = _ramOptions
+                .map(_ramGb)
+                .where((g) => g > 0)
+                .toSet()
+                .toList()
+              ..sort();
+
+            if (sortedGbs.isNotEmpty) {
+              final idx = sortedGbs.indexOf(selectedGb);
+              if (idx == 0) {
+                ramAdjust = 0; // cheapest RAM → no adjustment
+              } else if (idx > 0) {
+                ramAdjust = idx * step; // each step up = +step
+              } else {
+                // selected RAM not found in list — fall back to baseline calc
+                final baseline = sortedGbs.first;
+                if (selectedGb == baseline) {
+                  ramAdjust = 0;
+                } else if (selectedGb > baseline) {
+                  final delta = selectedGb - baseline;
+                  ramAdjust = step.clamp(step, ((delta / 2).round() * step));
+                } else {
+                  ramAdjust = -step;
+                }
+              }
+            } else {
+              // No options list: use default baseline
+              if (selectedGb == defaultBaseline) {
+                ramAdjust = 0;
+              } else if (selectedGb > defaultBaseline) {
+                final delta = selectedGb - defaultBaseline;
+                ramAdjust = step.clamp(step, ((delta / 2).round() * step));
+              } else {
+                ramAdjust = -step;
+              }
             }
+
+            // Cap at ±14% when base_price < 20000
             if (basePrice > 0 && basePrice < 20000) {
               final cap = (basePrice * 0.14).round();
               ramAdjust = ramAdjust.clamp(-cap, cap);

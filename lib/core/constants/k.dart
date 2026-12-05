@@ -5,6 +5,9 @@ class K {
   // Backend — matches apiConfig.ts RENDER_BACKEND_URL
   static const String api = 'https://fundu-1.onrender.com/api';
 
+  // Website backend — used for OTP (app backend SMS provider is unreliable)
+  static const String websiteApi = 'https://api.thefundu.com/api';
+
   // Storage keys — match website localStorage keys
   static const String keySession  = 'fundu_mongo_session';
   static const String keyCart     = 'fundu_cart_items';

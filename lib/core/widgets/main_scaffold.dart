@@ -16,7 +16,15 @@ class MainScaffold extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: FD.bg,
-      body: shell,
+      body: MediaQuery(
+        // Add bottom padding equal to nav bar height so content is never hidden behind it
+        data: MediaQuery.of(context).copyWith(
+          padding: MediaQuery.of(context).padding.copyWith(
+            bottom: MediaQuery.of(context).padding.bottom + 62,
+          ),
+        ),
+        child: shell,
+      ),
       bottomNavigationBar: _DarkBottomNav(
         currentIndex: shell.currentIndex,
         cartCount: cartCount,

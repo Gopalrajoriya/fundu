@@ -75,6 +75,7 @@ flutter:
     - assets/icons/
     - assets/animations/
     - assets/sellCatalog.json
+    - assets/gsmarena.json
 
 flutter_launcher_icons:
   android: true

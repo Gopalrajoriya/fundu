@@ -7,7 +7,6 @@ import '../../features/splash/splash_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/buy/buy_screen.dart';
 import '../../features/buy/product_detail_screen.dart';
-import '../../features/buy/buy_laptops_screen.dart';
 import '../../features/sell/sell_screen.dart';
 import '../../features/sell/sell_brand_screen.dart';
 import '../../features/sell/sell_model_screen.dart';
@@ -33,6 +32,9 @@ import '../../features/info/recycle_screen.dart';
 import '../../features/info/articles_screen.dart';
 import '../../features/info/spare_parts_screen.dart';
 import '../../features/info/brand_screen.dart';
+import '../../features/info/terms_screen.dart';
+import '../../features/info/privacy_screen.dart';
+import '../../features/info/refund_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../widgets/main_scaffold.dart';
 
@@ -93,11 +95,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/product/:id',
         parentNavigatorKey: rootNavKey,
         builder: (c, s) => ProductDetailScreen(id: s.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: '/buy-laptops',
-        parentNavigatorKey: rootNavKey,
-        builder: (c, s) => const BuyLaptopsScreen(),
       ),
 
       // Sell sub-screens
@@ -215,6 +212,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/recycle', parentNavigatorKey: rootNavKey, builder: (c, s) => const RecycleScreen()),
       GoRoute(path: '/articles', parentNavigatorKey: rootNavKey, builder: (c, s) => const ArticlesScreen()),
       GoRoute(path: '/spare-parts', parentNavigatorKey: rootNavKey, builder: (c, s) => const SparePartsScreen()),
+      GoRoute(path: '/terms', parentNavigatorKey: rootNavKey, builder: (c, s) => const TermsScreen()),
+      GoRoute(path: '/privacy', parentNavigatorKey: rootNavKey, builder: (c, s) => const PrivacyScreen()),
+      GoRoute(path: '/refund-policy', parentNavigatorKey: rootNavKey, builder: (c, s) => const RefundScreen()),
       GoRoute(
         path: '/brand/:brand',
         parentNavigatorKey: rootNavKey,

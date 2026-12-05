@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/constants/k.dart';
 import '../../core/network/api.dart';
@@ -117,53 +119,58 @@ class AuthNotifier extends ChangeNotifier {
     }
   }
 
-  // ── OTP send — Firebase Phone Auth (matches website's sendOtp flow) ──────
-  // Step 1: Firebase verificationId stored here
-  String? _firebaseVerificationId;
+  // ── OTP ─────────────────────────────────────────────────────────────────────
+  // Flow (same as website):
+  //   1. Firebase verifyPhoneNumber → codeSent → store verificationId
+  //   2. User enters OTP → signInWithCredential → get idToken
+  //   3. POST /auth/otp/verify-firebase {idToken, phone} → JWT session
+  //   Fallback: if Firebase fails → POST /auth/otp/send + /auth/otp/verify (backend SMS)
+  String? _verificationId;
 
   Future<({bool success, String? serverMessage})> sendOtp(String phone) async {
     _setLoading(true);
     final clean = phone.replaceAll(RegExp(r'[^\d]'), '');
     final digits = clean.length > 10 ? clean.substring(clean.length - 10) : clean;
-    final phoneWithCode = '+91$digits';
+    final phoneE164 = '+91$digits';
 
+    // ── Try Firebase first ──────────────────────────────────────────────────
     try {
-      // Try Firebase Phone Auth first (same as website)
       final completer = Completer<({bool success, String? error})>();
 
       await FirebaseAuth.instance.verifyPhoneNumber(
-        phoneNumber: phoneWithCode,
+        phoneNumber: phoneE164,
         timeout: const Duration(seconds: 60),
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          // Auto-verify (Android only) — sign in directly
+        verificationCompleted: (PhoneAuthCredential cred) async {
+          // Android auto-verify
           try {
-            final userCred = await FirebaseAuth.instance.signInWithCredential(credential);
-            final idToken = await userCred.user?.getIdToken();
+            final uc = await FirebaseAuth.instance.signInWithCredential(cred);
+            final idToken = await uc.user?.getIdToken();
             if (idToken != null) {
-              await _verifyWithBackend(idToken, digits);
-              if (!completer.isCompleted) {
-                completer.complete((success: true, error: null));
-              }
+              await _verifyFirebase(idToken, digits);
             }
-          } catch (e) {
-            if (!completer.isCompleted) {
-              completer.complete((success: false, error: e.toString()));
-            }
-          }
-        },
-        verificationFailed: (FirebaseAuthException e) {
-          if (!completer.isCompleted) {
-            completer.complete((success: false, error: e.message ?? e.code));
-          }
-        },
-        codeSent: (String verificationId, int? resendToken) {
-          _firebaseVerificationId = verificationId;
+          } catch (_) {}
           if (!completer.isCompleted) {
             completer.complete((success: true, error: null));
           }
         },
-        codeAutoRetrievalTimeout: (String verificationId) {
-          _firebaseVerificationId = verificationId;
+        verificationFailed: (FirebaseAuthException e) {
+          debugPrint('Firebase verificationFailed: ${e.code} — ${e.message}');
+          // Give codeSent a 2s chance to arrive first before giving up
+          Future.delayed(const Duration(seconds: 2), () {
+            if (!completer.isCompleted) {
+              completer.complete((success: false, error: e.message ?? e.code));
+            }
+          });
+        },
+        codeSent: (String vid, int? _) {
+          _verificationId = vid;
+          debugPrint('Firebase codeSent — OTP SMS dispatched');
+          if (!completer.isCompleted) {
+            completer.complete((success: true, error: null));
+          }
+        },
+        codeAutoRetrievalTimeout: (String vid) {
+          _verificationId = vid;
           if (!completer.isCompleted) {
             completer.complete((success: true, error: null));
           }
@@ -174,73 +181,89 @@ class AuthNotifier extends ChangeNotifier {
       _setLoading(false);
 
       if (result.success) {
-        return (success: true, serverMessage: 'OTP sent to $phoneWithCode');
-      } else {
-        // Firebase failed — try backend OTP as fallback
-        return await _sendBackendOtp(digits);
+        return (success: true, serverMessage: 'OTP sent to $phoneE164');
       }
+      debugPrint('Firebase failed (${result.error}), trying backend OTP...');
     } catch (e) {
+      debugPrint('Firebase exception: $e — trying backend OTP...');
       _setLoading(false);
-      // Firebase exception — fallback to backend
-      return await _sendBackendOtp(digits);
     }
+
+    // ── Fallback: backend SMS ────────────────────────────────────────────────
+    return _sendBackendOtp(digits);
   }
 
   Future<({bool success, String? serverMessage})> _sendBackendOtp(String digits) async {
+    final phoneWithCode = '+91$digits';
     try {
-      final res = await API.instance.authPost('/auth/otp/send', {'phone': digits});
+      final res = await API.instance.authPostToUrl(
+        '${K.websiteApi}/auth/otp/send',
+        {'phone': phoneWithCode},
+      );
       _setLoading(false);
       final data = res.data;
       if (data is Map && data['error'] != null) {
-        return (success: false, serverMessage: data['error'] as String);
+        final err = data['error'] as String;
+        if (err.toLowerCase().contains('wait') || err.toLowerCase().contains('seconds')) {
+          return (success: true, serverMessage: 'OTP already sent. Check your SMS.');
+        }
+        return (success: false, serverMessage: err);
       }
       return (success: true, serverMessage: 'OTP sent');
+    } on DioException catch (e) {
+      _setLoading(false);
+      final body = e.response?.data;
+      if (body is Map && body['error'] != null) {
+        final err = body['error'] as String;
+        if (err.toLowerCase().contains('wait') || err.toLowerCase().contains('seconds')) {
+          return (success: true, serverMessage: 'OTP already sent. Check your SMS.');
+        }
+        return (success: false, serverMessage: err);
+      }
+      return (success: false, serverMessage: 'Could not send OTP. Please try Email login.');
     } catch (e) {
       _setLoading(false);
-      return (success: false, serverMessage: _parseError(e));
+      return (success: false, serverMessage: 'Could not send OTP. Please try Email login.');
     }
   }
 
-  // ── OTP verify — Firebase first, then backend fallback ────────────────────
+  // ── OTP verify ───────────────────────────────────────────────────────────
   Future<bool> verifyOtp(String phone, String otp) async {
     _setLoading(true);
     final clean = phone.replaceAll(RegExp(r'[^\d]'), '');
     final digits = clean.length > 10 ? clean.substring(clean.length - 10) : clean;
+    final phoneWithCode = '+91$digits';
 
-    // Try Firebase verification if we have a verificationId
-    if (_firebaseVerificationId != null) {
+    // ── Try Firebase credential first ───────────────────────────────────────
+    if (_verificationId != null) {
       try {
-        final credential = PhoneAuthProvider.credential(
-          verificationId: _firebaseVerificationId!,
+        final cred = PhoneAuthProvider.credential(
+          verificationId: _verificationId!,
           smsCode: otp.trim(),
         );
-        final userCred = await FirebaseAuth.instance.signInWithCredential(credential);
-        final idToken = await userCred.user?.getIdToken();
-
+        final uc = await FirebaseAuth.instance.signInWithCredential(cred);
+        final idToken = await uc.user?.getIdToken();
         if (idToken != null) {
-          // Send Firebase idToken to backend → get JWT
-          final success = await _verifyWithBackend(idToken, digits);
-          if (success) return true;
+          final ok = await _verifyFirebase(idToken, digits);
+          if (ok) return true;
         }
       } on FirebaseAuthException catch (e) {
         final msg = e.code == 'invalid-verification-code'
             ? 'Incorrect OTP. Please check and try again.'
             : e.code == 'session-expired'
-                ? 'OTP has expired. Please request a new one.'
+                ? 'OTP expired. Please request a new one.'
                 : e.message ?? 'OTP verification failed.';
         _setError(msg);
         return false;
-      } catch (_) {
-        // Fall through to backend verify
-      }
+      } catch (_) {}
     }
 
-    // Backend OTP verify fallback
+    // ── Fallback: backend verify ─────────────────────────────────────────────
     try {
-      final res = await API.instance.authPost('/auth/otp/verify', {
-        'phone': digits,
-        'otp': otp.trim(),
-      });
+      final res = await API.instance.authPostToUrl(
+        '${K.websiteApi}/auth/otp/verify',
+        {'phone': phoneWithCode, 'otp': otp.trim()},
+      );
       final data = res.data;
       if (data is Map && data['error'] != null) {
         _setError(data['error'] as String);
@@ -248,16 +271,20 @@ class AuthNotifier extends ChangeNotifier {
       }
       await _handleAuthResponse(data);
       return true;
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      _setError(body is Map && body['error'] != null
+          ? body['error'] as String
+          : 'OTP verification failed. Please try again.');
+      return false;
     } catch (e) {
-      final errStr = e.toString();
-      final match = RegExp(r'"error"\s*:\s*"([^"]+)"').firstMatch(errStr);
-      _setError(match?.group(1) ?? _parseError(e));
+      _setError(_parseError(e));
       return false;
     }
   }
 
-  // Send Firebase idToken to backend /auth/otp/verify-firebase
-  Future<bool> _verifyWithBackend(String idToken, String phone) async {
+  // Send Firebase idToken to backend → get JWT
+  Future<bool> _verifyFirebase(String idToken, String phone) async {
     try {
       final res = await API.instance.authPost('/auth/otp/verify-firebase', {
         'idToken': idToken,
@@ -375,9 +402,8 @@ class AuthNotifier extends ChangeNotifier {
 
   String _parseError(dynamic e) {
     final s = e.toString();
-    // DioException with response body
     if (s.contains('DioException') || s.contains('DioError')) {
-      // Try to extract backend error message from the exception
+      // Always try to extract backend error message first
       final match = RegExp(r'"error"\s*:\s*"([^"]+)"').firstMatch(s);
       if (match != null) return match.group(1)!;
       if (s.contains('401')) return 'Invalid credentials. Please try again.';

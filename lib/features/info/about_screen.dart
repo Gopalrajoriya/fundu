@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/constants/k.dart';
@@ -86,6 +88,15 @@ class AboutScreen extends StatelessWidget {
               label: const Text('Chat with Us'),
               style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
             ),
+            const SizedBox(height: 24),
+
+            // Legal links
+            const Text('Legal', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: FD.heading)),
+            const SizedBox(height: 10),
+            _LegalLink(label: 'Terms and Conditions', route: '/terms'),
+            _LegalLink(label: 'Privacy Policy', route: '/privacy'),
+            _LegalLink(label: 'Cancellation & Refund Policy', route: '/refund-policy'),
+            const SizedBox(height: 32),
           ],
         ),
       ),
@@ -123,6 +134,34 @@ class _StatItem extends StatelessWidget {
         Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: FD.primary)),
         Text(label, style: const TextStyle(fontSize: 10, color: FD.secondaryText)),
       ],
+    );
+  }
+}
+
+class _LegalLink extends StatelessWidget {
+  final String label;
+  final String route;
+  const _LegalLink({required this.label, required this.route});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => context.push(route),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: FD.border),
+        ),
+        child: Row(children: [
+          const Icon(Icons.description_outlined, size: 18, color: FD.primary),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: FD.heading))),
+          const Icon(Icons.arrow_forward_ios, size: 13, color: FD.secondaryText),
+        ]),
+      ),
     );
   }
 }
