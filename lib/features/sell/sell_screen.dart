@@ -5,9 +5,9 @@ import '../../core/widgets/brand_logo.dart';
 
 const _sellBrands = [
   'Apple', 'Samsung', 'OnePlus', 'Xiaomi',
-  'Vivo', 'Oppo', 'Realme', 'Nothing',
-  'Google', 'Motorola', 'iQOO', 'Poco',
-  'Other',
+  'Realme', 'Vivo', 'Oppo', 'Nothing',
+  'Tecno', 'Itel', 'Motorola', 'Google',
+  'Poco', 'iQOO', 'Infinix',
 ];
 
 class SellScreen extends StatelessWidget {

@@ -49,9 +49,12 @@ class FunduImage extends StatelessWidget {
       return _placeholder(width, height);
     }
 
-    // Regular URL
+    // Regular URL — force JPEG for Cloudinary f_auto URLs (WebP decode fails on older Android)
+    final safeUrl = u.contains('cloudinary.com') && u.contains('f_auto')
+        ? u.replaceAll('f_auto,q_auto', 'f_jpg,q_auto')
+        : u;
     return CachedNetworkImage(
-      imageUrl: u,
+      imageUrl: safeUrl,
       width: width,
       height: height,
       fit: fit,

@@ -19,6 +19,15 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
+    signingConfigs {
+        create("release") {
+            keyAlias = "fundu"
+            keyPassword = "fundu@2026"
+            storeFile = file("fundu-release.jks")
+            storePassword = "fundu@2026"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.thefundu.app"
         minSdk = flutter.minSdkVersion
@@ -30,9 +39,7 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

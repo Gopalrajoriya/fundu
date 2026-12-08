@@ -465,30 +465,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _buildQuickActions(BuildContext context) {
     final actions = [
-      _QuickAction('Sell\nPhone', Icons.sell_rounded, FD.sellGrad, '/sell'),
-      _QuickAction(
-          'Buy\nPhone', Icons.phone_android_rounded, FD.buyGrad, '/buy'),
-      _QuickAction(
-          'Repair\nDevice', Icons.build_rounded, FD.repairGrad, '/repair'),
-      _QuickAction(
-          'Buy\nLaptop',
-          Icons.laptop_rounded,
+      _QuickAction('Sell\nPhone',   Icons.sell_rounded,          FD.sellGrad,   '/sell',       'assets/images/sell.jpg'),
+      _QuickAction('Buy\nPhone',    Icons.phone_android_rounded,  FD.buyGrad,    '/buy',        'assets/images/buy.jpg'),
+      _QuickAction('Repair\nDevice',Icons.build_rounded,          FD.repairGrad, '/repair',     'assets/images/repair.png'),
+      _QuickAction('Buy\nLaptop',   Icons.laptop_rounded,
           const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)]),
-          '/buy-laptops'),
-      _QuickAction(
-          'Spare\nParts',
-          Icons.settings_suggest_rounded,
+          '/buy-laptops',  'assets/images/laptop.png'),
+      _QuickAction('Spare\nParts',  Icons.settings_suggest_rounded,
           const LinearGradient(colors: [Color(0xFF06B6D4), Color(0xFF10B981)]),
-          '/spare-parts'),
-      _QuickAction(
-          'Recycle\nPhone',
-          Icons.recycling_rounded,
+          '/spare-parts',  'assets/images/parts.png'),
+      _QuickAction('Recycle\nPhone',Icons.recycling_rounded,
           const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF4F46E5)]),
-          '/recycle'),
+          '/recycle'), // keep icon for recycle
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: GridView.count(
         crossAxisCount: 3,
         shrinkWrap: true,
@@ -524,16 +516,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       height: 44,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
-                        gradient: a.gradient,
-                        boxShadow: [
+                        gradient: a.imagePath != null ? null : a.gradient,
+                        color: a.imagePath != null ? Colors.transparent : null,
+                        boxShadow: a.imagePath == null ? [
                           BoxShadow(
                             color: FD.primary.withOpacity(0.18),
                             blurRadius: 8,
                             spreadRadius: -2,
                           ),
-                        ],
+                        ] : null,
                       ),
-                      child: Icon(a.icon, color: Colors.white, size: 20),
+                      child: a.imagePath != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.asset(
+                                a.imagePath!,
+                                width: 44,
+                                height: 44,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          : Icon(a.icon, color: Colors.white, size: 20),
                     ),
                     const SizedBox(height: 6),
                     Padding(
@@ -565,7 +568,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _buildStats() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Row(
         children: [
           Expanded(
@@ -804,7 +807,8 @@ class _QuickAction {
   final IconData icon;
   final Gradient gradient;
   final String route;
-  _QuickAction(this.label, this.icon, this.gradient, this.route);
+  final String? imagePath; // local asset image, replaces icon when set
+  _QuickAction(this.label, this.icon, this.gradient, this.route, [this.imagePath]);
 }
 
 class _IconBtn extends StatelessWidget {
